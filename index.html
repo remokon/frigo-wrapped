@@ -267,13 +267,29 @@ function start(d){
     chart(cv,w.counts,w.labels,null,n)};
   const sl=[...document.querySelectorAll('.slide')],bars=[...document.querySelectorAll('#bars b')];let i=-1;
   let showTok=0;const saveBtn=document.getElementById('save');
-  saveBtn.onclick=async e=>{e.stopPropagation();const old=saveBtn.textContent;saveBtn.disabled=true;saveBtn.textContent='…';
-    try{const b=await slidePng(sl[i]),fn='frigo-wrapped-'+(i+1)+'.png',fl=new File([b],fn,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl]});saveBtn.textContent=old;saveBtn.disabled=false;return}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='frigo-wrapped-'+(i+1)+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-    catch(err){saveBtn.textContent='Error';await sleep(1500)}
+  // pre-render the PNG as soon as the button appears, so the click can call share() inside the user gesture
+  const pngCache={};const prep=n=>pngCache[n]||(pngCache[n]=slidePng(sl[n]).then(b=>new File([b],'frigo-wrapped-'+(n+1)+'.png',{type:'image/png'})));
+  function overlay(file){
+    const url=URL.createObjectURL(file),o=document.createElement('div');
+    o.style.cssText='position:fixed;inset:0;z-index:99;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
+    o.innerHTML='<img src="'+url+'" style="max-width:100%;max-height:78%;border-radius:12px"><div style="font-size:.95rem;text-align:center">Tieni premuto sull\'immagine e scegli “Salva”</div><button class="big" id="ovc">Chiudi</button>';
+    o.onclick=ev=>{ev.stopPropagation();if(ev.target.id==='ovc'||ev.target===o){o.remove();URL.revokeObjectURL(url)}};
+    document.body.appendChild(o)}
+  saveBtn.onclick=async e=>{e.stopPropagation();const old=saveBtn.textContent,n=i;saveBtn.disabled=true;
+    try{
+      const p=prep(n);let fl;
+      if(navigator.canShare&&navigator.share){
+        // keep the gesture: if already rendered this resolves in the same tick
+        fl=await p;
+        if(navigator.canShare({files:[fl]})){
+          try{await navigator.share({files:[fl]});saveBtn.disabled=false;return}
+          catch(err){if(err&&err.name==='AbortError'){saveBtn.disabled=false;return}}}}
+      overlay(fl||await p)}
+    catch(err){delete pngCache[n];saveBtn.textContent='Err: '+((err&&(err.name||err.message))||'?').toString().slice(0,18);await sleep(2500)}
     saveBtn.textContent=old;saveBtn.disabled=false};
   function show(n){if(n<0)n=0;if(n>=sl.length)n=sl.length-1;i=n;const my=++showTok;saveBtn.hidden=true;sl.forEach((s,j)=>s.classList.toggle('on',j===n));bars.forEach((b,j)=>b.style.width=j<=n?'100%':'0');const jobs=[runSteps(sl[n],n===IDX.year?(u=>chart(document.getElementById('cv'),w.counts,w.labels,null,u)):null,w.counts.length,n===IDX.year?hlFn:null)];
     if(n===IDX.rank)jobs.push(new Promise(r=>runRank(sl[n],rk,r)));
-    Promise.all(jobs).then(()=>sleep(900)).then(()=>{if(my===showTok&&n>0)saveBtn.hidden=false})}
+    Promise.all(jobs).then(()=>sleep(900)).then(()=>{if(my===showTok&&n>0){saveBtn.hidden=false;prep(n).catch(()=>{})}})}
   document.getElementById('next').onclick=()=>show(i+1);document.getElementById('prev').onclick=()=>show(i-1);
   let x0=null;document.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
   document.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>60){e.preventDefault();show(i+(dx<0?1:-1))}});
