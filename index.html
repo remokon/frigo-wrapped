@@ -272,7 +272,7 @@ function start(d){
   function overlay(file){
     const url=URL.createObjectURL(file),o=document.createElement('div');
     o.style.cssText='position:fixed;inset:0;z-index:99;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
-    o.innerHTML='<img src="'+url+'" style="max-width:100%;max-height:78%;border-radius:12px"><div style="font-size:.95rem;text-align:center">Tieni premuto sull\'immagine e scegli “Salva”</div><button class="big" id="ovc">Chiudi</button>';
+    o.innerHTML='<img src="'+url+'" style="max-width:100%;max-height:78%;border-radius:12px"><div style="font-size:.95rem;text-align:center">Tieni premuto sull\'immagine per salvarla, oppure tocca Scarica</div><a class="big" id="ovd" href="'+url+'" download="'+file.name+'" style="text-decoration:none;display:inline-block">Scarica</a><button class="big" id="ovc">Chiudi</button>';
     o.onclick=ev=>{ev.stopPropagation();if(ev.target.id==='ovc'||ev.target===o){o.remove();URL.revokeObjectURL(url)}};
     document.body.appendChild(o)}
   saveBtn.onclick=async e=>{e.stopPropagation();const old=saveBtn.textContent,n=i;saveBtn.disabled=true;
