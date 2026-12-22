@@ -76,8 +76,6 @@ a{color:#fff}
 .st.joke{transition:opacity 1.4s ease,transform 1.4s cubic-bezier(.2,.8,.2,1)}
 .slide.on .rv.joke,.slide.on .rv:has(>.joke){animation-duration:1.8s}
 @media(prefers-reduced-motion:reduce){.st{transition:none}}
-.savebtn{position:absolute;z-index:6;top:calc(env(safe-area-inset-top) + 18px);right:10px;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:6px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);animation:in .5s ease}
-.savebtn[hidden]{display:none}
 .recap div{font-size:1.1rem;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.2)}
 .recap b{float:right}
 </style></head><body>
@@ -177,22 +175,6 @@ async function runSteps(slide,chartFn,nbars,hlFn){const tok=++animTok,reduce=mat
     if(st.dataset.hl&&hlFn){await hlFn(st.dataset.hl,tok);if(tok!==animTok)return}
     await sleep(st.tagName==='CANVAS'?350:si===0?1500:550)}}
 let rkTok=0;
-const blobURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r(null);f.readAsDataURL(b)});
-async function slidePng(slide){
-  const W=slide.clientWidth,H=slide.clientHeight,clone=slide.cloneNode(true);
-  const A=[slide,...slide.querySelectorAll('*')],B=[clone,...clone.querySelectorAll('*')];
-  for(let k=0;k<A.length;k++){const cs=getComputedStyle(A[k]);let t='';for(const pr of cs)t+=pr+':'+cs.getPropertyValue(pr)+';';B[k].setAttribute('style',t)}
-  clone.style.position='relative';clone.style.inset='auto';clone.style.display='flex';clone.style.width=W+'px';clone.style.height=H+'px';
-  for(let k=0;k<A.length;k++){const a=A[k],b=B[k];
-    if(a.tagName==='CANVAS'){const im=document.createElement('img');im.setAttribute('style',b.getAttribute('style'));im.src=a.toDataURL();b.replaceWith(im)}
-    else if(a.tagName==='IMG'&&!a.src.startsWith('data:')){try{b.src=await blobURL(await(await fetch(a.src)).blob())||''}catch(e){b.style.visibility='hidden';b.removeAttribute('src')}}}
-  const st=document.createElement('style');st.textContent=document.querySelector('style').textContent+'*{animation:none!important;transition:none!important}';
-  const wrap=document.createElement('div');wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');wrap.append(st,clone);
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject width="100%" height="100%">'+new XMLSerializer().serializeToString(wrap)+'</foreignObject></svg>';
-  const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
-  const sc=Math.max(1,Math.min(3,devicePixelRatio||1)),cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;
-  const c=cv.getContext('2d');c.scale(sc,sc);c.drawImage(img,0,0,W,H);
-  return new Promise(r=>cv.toBlob(r,'image/png'))}
 function rankHtml(r){return '<div class="rk" id="rk">'+r.rows.map(x=>'<div class="row'+(x.name===r.you?' me':'')+(x.then===null?' new':'')+'" data-n="'+esc(x.name)+'"><span class="pos"></span><span class="nm">'+esc(x.name)+'</span><span class="wn">'+x.wins_then+' W</span><span class="ar"></span></div>').join('')+'</div>'}
 function runRank(slide,r,onDone){const tok=++rkTok,box=slide.querySelector('#rk');if(!box)return;
   const rows=[...box.children],n=rows.length,reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -251,7 +233,7 @@ function start(d){
   if(pf){S.push('<h2>Your frigante profile</h2><div class="sub st">You are...</div>'+(d.pic?'<div class="st"><img class="pfp" src="'+d.pic+'" alt=""></div>':'')+'<div class="mid-n st" style="font-size:2.1rem">'+esc(pf.title)+'</div><div class="sub st"><span class="sp">'+pf.compat+'%</span> compatible.</div><div class="joke st">'+esc(pf.comment)+'</div>');
     if(pf.gunk)S.push('<h2>One more thing...</h2><div class="sub st">Your Gunk Shot missed</div><div class="st"><div class="big-n">'+cnt(pf.gunk.miss_pct,'%')+'</div></div><div class="sub st">'+pf.gunk.miss+' misses out of '+pf.gunk.uses+' uses, against '+pf.gunk.field_pct+'% for the whole group. Statistically significant (p='+pf.gunk.p+').</div><div class="joke st">'+esc(pf.gunk.joke)+'</div>')}
   S.push('<h2>'+esc(d.player)+' · '+d.year+'</h2>'+'<div class="pfprow">'+(d.pic?'<img class="pfp sm" src="'+d.pic+'" alt="">':'')+(d.wincon.sprite?'<img class="partner" src="'+d.wincon.sprite+'" alt="" title="Partner Pokémon: '+esc(d.wincon.top[0][0])+'" onerror="this.style.display=\'none\'">':'')+'</div><div class="recap"><div>Games<b>'+g.n+'</b></div><div>Hours<b>'+g.hours+'</b></div><div>Wins<b>'+g.wins+' ('+g.winrate+'%)</b></div>'+(d.wincon.top.length?'<div>Top wc<b>'+esc(d.wincon.top[0][0])+' (x'+d.wincon.top[0][1]+')</b></div>':'')+'<div>Sverginate<b>'+sv.count+'</b></div><div>Chinotto<b>'+c.score+' (#'+c.rank+')</b></div>'+(m?'<div>Soulmate<b>'+esc(m.name)+' '+m.match+'%</b></div>':'')+(pf?'<div>Profile<b style="float:none;display:block;text-align:right">'+esc(pf.title)+' ('+pf.compat+'%)</b></div>':'')+'</div><div class="sub" style="margin-top:1em">See you next year. Maybe.</div>');
-  app.innerHTML=decorations()+'<div id="bars">'+S.map(()=>'<i><b></b></i>').join('')+'</div>'+S.map((h,i)=>'<div class="slide" style="background:'+GR[i%GR.length]+'">'+h+'</div>').join('')+'<div class="nav" id="prev"></div><div class="nav" id="next"></div><div class="hint">tap right / left · swipe</div><button class="savebtn" id="save" hidden>⬇ Save PNG</button>';
+  app.innerHTML=decorations()+'<div id="bars">'+S.map(()=>'<i><b></b></i>').join('')+'</div>'+S.map((h,i)=>'<div class="slide" style="background:'+GR[i%GR.length]+'">'+h+'</div>').join('')+'<div class="nav" id="prev"></div><div class="nav" id="next"></div><div class="hint">tap right / left · swipe</div>';
   const hlFn=async(key,tok)=>{const best=key==='best',r=best?[w.best_idx,w.best_idx]:[w.gap_i0,w.gap_i1];
     if(r[0]==null||r[0]>r[1])return;
     const col=best?'46,204,113':'255,80,80',cv=document.getElementById('cv'),n=w.counts.length,ease=p=>p*p*(3-2*p);
@@ -266,30 +248,10 @@ function start(d){
     if(!await anim(900,p=>({r,color:col,dim:1-ease(p),k:1-ease(p)})))return;
     chart(cv,w.counts,w.labels,null,n)};
   const sl=[...document.querySelectorAll('.slide')],bars=[...document.querySelectorAll('#bars b')];let i=-1;
-  let showTok=0;const saveBtn=document.getElementById('save');
-  // pre-render the PNG as soon as the button appears, so the click can call share() inside the user gesture
-  const pngCache={};const prep=n=>pngCache[n]||(pngCache[n]=slidePng(sl[n]).then(b=>new File([b],'frigo-wrapped-'+(n+1)+'.png',{type:'image/png'})));
-  function overlay(file){
-    const url=URL.createObjectURL(file),o=document.createElement('div');
-    o.style.cssText='position:fixed;inset:0;z-index:99;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
-    o.innerHTML='<img src="'+url+'" style="max-width:100%;max-height:78%;border-radius:12px"><div style="font-size:.95rem;text-align:center">Tieni premuto sull\'immagine per salvarla, oppure tocca Scarica</div><a class="big" id="ovd" href="'+url+'" download="'+file.name+'" style="text-decoration:none;display:inline-block">Scarica</a><button class="big" id="ovc">Chiudi</button>';
-    o.onclick=ev=>{ev.stopPropagation();if(ev.target.id==='ovc'||ev.target===o){o.remove();URL.revokeObjectURL(url)}};
-    document.body.appendChild(o)}
-  saveBtn.onclick=async e=>{e.stopPropagation();const old=saveBtn.textContent,n=i;saveBtn.disabled=true;
-    try{
-      const p=prep(n);let fl;
-      if(navigator.canShare&&navigator.share){
-        // keep the gesture: if already rendered this resolves in the same tick
-        fl=await p;
-        if(navigator.canShare({files:[fl]})){
-          try{await navigator.share({files:[fl]});saveBtn.disabled=false;return}
-          catch(err){if(err&&err.name==='AbortError'){saveBtn.disabled=false;return}}}}
-      overlay(fl||await p)}
-    catch(err){delete pngCache[n];saveBtn.textContent='Err: '+((err&&(err.name||err.message))||'?').toString().slice(0,18);await sleep(2500)}
-    saveBtn.textContent=old;saveBtn.disabled=false};
-  function show(n){if(n<0)n=0;if(n>=sl.length)n=sl.length-1;i=n;const my=++showTok;saveBtn.hidden=true;sl.forEach((s,j)=>s.classList.toggle('on',j===n));bars.forEach((b,j)=>b.style.width=j<=n?'100%':'0');const jobs=[runSteps(sl[n],n===IDX.year?(u=>chart(document.getElementById('cv'),w.counts,w.labels,null,u)):null,w.counts.length,n===IDX.year?hlFn:null)];
+  let showTok=0;
+  function show(n){if(n<0)n=0;if(n>=sl.length)n=sl.length-1;i=n;const my=++showTok;sl.forEach((s,j)=>s.classList.toggle('on',j===n));bars.forEach((b,j)=>b.style.width=j<=n?'100%':'0');const jobs=[runSteps(sl[n],n===IDX.year?(u=>chart(document.getElementById('cv'),w.counts,w.labels,null,u)):null,w.counts.length,n===IDX.year?hlFn:null)];
     if(n===IDX.rank)jobs.push(new Promise(r=>runRank(sl[n],rk,r)));
-    Promise.all(jobs).then(()=>sleep(900)).then(()=>{if(my===showTok&&n>0){saveBtn.hidden=false;prep(n).catch(()=>{})}})}
+    Promise.all(jobs).then(()=>sleep(900))}
   document.getElementById('next').onclick=()=>show(i+1);document.getElementById('prev').onclick=()=>show(i-1);
   let x0=null;document.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
   document.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>60){e.preventDefault();show(i+(dx<0?1:-1))}});
@@ -297,12 +259,21 @@ function start(d){
   show(0)}
 // ---- Telegram Mini App gate + auto-unlock via #pw=
 const TG=window.Telegram&&Telegram.WebApp;
+const HP=new URLSearchParams(location.hash.replace(/^#/,''));let PW='';
 if(DATA.tgOnly&&!(TG&&TG.initData)){
   app.innerHTML='<div class="login"><h1>Frigo Wrapped '+DATA.year+'</h1><div class="sub">Apri il wrapped dal bot Telegram con /wrapped.</div></div>'+decorations()}
 else{
   if(TG){try{TG.ready();TG.expand();TG.disableVerticalSwipes&&TG.disableVerticalSwipes()}catch(_){}}
   login();
-  const pw=new URLSearchParams(location.hash.replace(/^#/,'')).get('pw');
-  if(pw){history.replaceState(null,'',location.pathname+location.search);
-    document.getElementById('pw').value=pw;document.getElementById('go').click()}}
+  const pw=HP.get('pw');
+  if(pw){PW=pw;history.replaceState(null,'',location.pathname+location.search);
+    document.getElementById('pw').value=pw;document.getElementById('go').click()}
+  // superuser picker: #all=<json {player:password}>
+  let ALL=null;try{ALL=JSON.parse(HP.get('all')||'null')}catch(_){}
+  if(ALL&&pw){const sel=document.createElement('select');
+    sel.style.cssText='position:fixed;z-index:100;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:6px 12px;font:inherit;font-size:.9rem;max-width:70%';
+    Object.keys(ALL).sort().forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;if(ALL[n]===pw)o.selected=true;sel.appendChild(o)});
+    ['click','touchstart','touchend'].forEach(ev=>sel.addEventListener(ev,e=>e.stopPropagation()));
+    sel.onchange=()=>{location.replace(location.pathname+'?v='+Date.now()+'#pw='+encodeURIComponent(ALL[sel.value])+'&all='+encodeURIComponent(JSON.stringify(ALL)))};
+    document.body.appendChild(sel)}}
 </script></body></html>
